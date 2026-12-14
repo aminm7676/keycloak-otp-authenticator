@@ -13,16 +13,16 @@
                        name="otp"
                        type="text"
                        inputmode="numeric"
-                       pattern="[0-9]{6}"
-                       minlength="6"
-                       maxlength="6"
+                       pattern="[0-9]{${otpDigits}}"
+                       minlength="${otpDigits}"
+                       maxlength="${otpDigits}"
                        autocomplete="one-time-code"
                        autofocus
                        class="${properties.kcInputClass!}"
                        aria-invalid="<#if messagesPerField.existsError('otp')>true<#else>false</#if>"
                        aria-describedby="otp-help <#if messagesPerField.existsError('otp')>input-error-otp</#if>" />
                 <div id="otp-help" class="${properties.kcInputHelperTextClass!}">
-                    Enter the six-digit code. It expires in ${otpExpiresInMinutes} minutes.
+                    Enter the ${otpDigits}-digit code. It expires in ${otpExpiresInMinutes} minutes.
                 </div>
                 <#if messagesPerField.existsError('otp')>
                     <span id="input-error-otp"

@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
 
-public final class RabbitMqOtpPublisher {
+public final class RabbitMqOtpPublisher implements OtpPublisher {
     private static final int DEFAULT_PORT = 5672;
     private static final int DEFAULT_TIMEOUT_MILLIS = 5_000;
     private static final int PUBLISH_CONFIRM_TIMEOUT_MILLIS = 5_000;
@@ -20,7 +20,8 @@ public final class RabbitMqOtpPublisher {
         this.settings = Settings.fromEnvironment();
     }
 
-    public void publish(String userId, String username, String otp)
+    @Override
+    public void publish(OtpMessage message)
             throws IOException, TimeoutException, InterruptedException {
         ConnectionFactory factory = new ConnectionFactory();
         factory.setHost(settings.host());
@@ -33,11 +34,12 @@ public final class RabbitMqOtpPublisher {
         factory.setAutomaticRecoveryEnabled(false);
         factory.setTopologyRecoveryEnabled(false);
 
-        byte[] body = json(userId, username, otp).getBytes(StandardCharsets.UTF_8);
+        byte[] body = message.toJson("rabbitmq").getBytes(StandardCharsets.UTF_8);
         AMQP.BasicProperties properties = new AMQP.BasicProperties.Builder()
                 .contentType("application/json")
                 .contentEncoding(StandardCharsets.UTF_8.name())
                 .deliveryMode(2)
+                .headers(java.util.Map.of("otp-provider", "rabbitmq"))
                 .build();
 
         try (Connection connection = factory.newConnection("keycloak-otp-publisher");
@@ -47,36 +49,6 @@ public final class RabbitMqOtpPublisher {
             channel.basicPublish("", settings.queue(), true, properties, body);
             channel.waitForConfirmsOrDie(PUBLISH_CONFIRM_TIMEOUT_MILLIS);
         }
-    }
-
-    private static String json(String userId, String username, String otp) {
-        return "{\"userId\":\"" + escapeJson(userId)
-                + "\",\"username\":\"" + escapeJson(username)
-                + "\",\"otp\":\"" + escapeJson(otp) + "\"}";
-    }
-
-    private static String escapeJson(String value) {
-        StringBuilder escaped = new StringBuilder(value.length() + 16);
-        for (int i = 0; i < value.length(); i++) {
-            char character = value.charAt(i);
-            switch (character) {
-                case '"' -> escaped.append("\\\"");
-                case '\\' -> escaped.append("\\\\");
-                case '\b' -> escaped.append("\\b");
-                case '\f' -> escaped.append("\\f");
-                case '\n' -> escaped.append("\\n");
-                case '\r' -> escaped.append("\\r");
-                case '\t' -> escaped.append("\\t");
-                default -> {
-                    if (character < 0x20) {
-                        escaped.append(String.format("\\u%04x", (int) character));
-                    } else {
-                        escaped.append(character);
-                    }
-                }
-            }
-        }
-        return escaped.toString();
     }
 
     private record Settings(

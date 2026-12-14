@@ -14,8 +14,7 @@ public class TotpGenerator {
         String value = System.getenv("TOTP_SERVER_SECRET");
 
         if (value == null || value.isBlank()) {
-           // throw new IllegalStateException("TOTP_SERVER_SECRET is not set");
-           return "eqwhkjehqwA$anP@rdakht!20sa.";
+            throw new IllegalStateException("TOTP_SERVER_SECRET is not set");
         }
 
         return value;
@@ -42,6 +41,10 @@ public class TotpGenerator {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("TOTP_SERVER_DIGITS must be a valid integer", e);
         }
+    }
+
+    public static int digits() {
+        return serverDigits();
     }
 
     private static int serverPeriod() {

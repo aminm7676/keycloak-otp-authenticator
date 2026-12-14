@@ -37,9 +37,9 @@ public final class RabbitMqOtpAuthenticator implements Authenticator {
     private static final int SALT_BYTES = 16;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    private final RabbitMqOtpPublisher publisher;
+    private final OtpPublisher publisher;
 
-    public RabbitMqOtpAuthenticator(RabbitMqOtpPublisher publisher) {
+    public RabbitMqOtpAuthenticator(OtpPublisher publisher) {
         this.publisher = publisher;
     }
 
@@ -65,15 +65,19 @@ public final class RabbitMqOtpAuthenticator implements Authenticator {
                     Long.toString(System.currentTimeMillis() + OTP_LIFETIME.toMillis()));
             authenticationSession.setAuthNote(ATTEMPTS_NOTE, "0");
 
-            // publisher.publish(context.getUser().getId(), context.getUser().getUsername(), otp);
-            String phoneNumber = context.getUser().getFirstAttribute("phoneNumber");
+            UserModel user = context.getUser();
+            String phoneNumber = user.getFirstAttribute("phoneNumber");
 
             if (phoneNumber == null || phoneNumber.isBlank()) {
                 failClosed(context);
                 return;
             }
 
-            publisher.publish(context.getUser().getId(),phoneNumber,otp);
+            publisher.publish(new OtpMessage(
+                    user.getId(),
+                    user.getUsername(),
+                    phoneNumber,
+                    otp));
 
             context.challenge(form(context).createForm(FORM_TEMPLATE));
             
@@ -191,7 +195,9 @@ public final class RabbitMqOtpAuthenticator implements Authenticator {
     }
 
     private static LoginFormsProvider form(AuthenticationFlowContext context) {
-        return context.form().setAttribute("otpExpiresInMinutes", OTP_LIFETIME.toMinutes());
+        return context.form()
+                .setAttribute("otpExpiresInMinutes", OTP_LIFETIME.toMinutes())
+                .setAttribute("otpDigits", 6);
     }
 
     private static void failClosed(AuthenticationFlowContext context) {

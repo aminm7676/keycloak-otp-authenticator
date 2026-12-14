@@ -12,7 +12,6 @@ import org.keycloak.models.UserModel;
 import org.keycloak.models.utils.FormMessage;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
-import java.security.GeneralSecurityException;
 import java.time.Duration;
 
 public final class RabbitMqTotpAuthenticator implements Authenticator {
@@ -23,11 +22,9 @@ public final class RabbitMqTotpAuthenticator implements Authenticator {
     private static final String ATTEMPTS_NOTE = NOTE_PREFIX + "attempts";
     private static final Duration OTP_LIFETIME = Duration.ofMinutes(3);
     private static final int MAX_ATTEMPTS = 5;
-    private static final int VERIFY_WINDOW = 1;
+    private final OtpPublisher publisher;
 
-    private final RabbitMqOtpPublisher publisher;
-
-    public RabbitMqTotpAuthenticator(RabbitMqOtpPublisher publisher) {
+    public RabbitMqTotpAuthenticator(OtpPublisher publisher) {
         this.publisher = publisher;
     }
 
@@ -42,15 +39,23 @@ public final class RabbitMqTotpAuthenticator implements Authenticator {
         clearState(session);
         try {
             UserModel user = context.getUser();
-            //String otp = TotpGenerator.compute(user.getId(), System.currentTimeMillis());
-            String phoneNumber = context.getUser().getFirstAttribute("phoneNumber");
+            String phoneNumber = user.getFirstAttribute("phoneNumber");
+            if (phoneNumber == null || phoneNumber.isBlank()) {
+                failClosed(context);
+                return;
+            }
+
             String otp = TotpGenerator.compute(phoneNumber);
 
             session.setAuthNote(EXPIRES_AT_NOTE,
                     Long.toString(System.currentTimeMillis() + OTP_LIFETIME.toMillis()));
             session.setAuthNote(ATTEMPTS_NOTE, "0");
 
-            publisher.publish(user.getId(), user.getUsername(), otp);
+            publisher.publish(new OtpMessage(
+                    user.getId(),
+                    user.getUsername(),
+                    phoneNumber,
+                    otp));
             context.challenge(form(context).createForm(FORM_TEMPLATE));
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -87,12 +92,10 @@ public final class RabbitMqTotpAuthenticator implements Authenticator {
 
         int nextAttempt = attempts + 1;
         boolean valid = false;
-        if (submittedOtp.matches("\\d{6}")) {
+        if (submittedOtp.matches("\\d{" + TotpGenerator.digits() + "}")) {
             try {
-                // valid = TotpGenerator.verify(
-                //         context.getUser().getId(), submittedOtp, System.currentTimeMillis(), VERIFY_WINDOW);
                 String phoneNumber = context.getUser().getFirstAttribute("phoneNumber");
-                valid = TotpGenerator.verify( phoneNumber, submittedOtp);
+                valid = TotpGenerator.verify(phoneNumber, submittedOtp);
             } catch (IllegalStateException exception) {
                 valid = false;
             }
@@ -142,7 +145,9 @@ public final class RabbitMqTotpAuthenticator implements Authenticator {
     }
 
     private static LoginFormsProvider form(AuthenticationFlowContext context) {
-        return context.form().setAttribute("otpExpiresInMinutes", OTP_LIFETIME.toMinutes());
+        return context.form()
+                .setAttribute("otpExpiresInMinutes", OTP_LIFETIME.toMinutes())
+                .setAttribute("otpDigits", TotpGenerator.digits());
     }
 
     private static void failClosed(AuthenticationFlowContext context) {

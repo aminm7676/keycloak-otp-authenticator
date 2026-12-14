@@ -14,6 +14,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <keycloak.version>26.8.0</keycloak.version>
         <rabbitmq.version>5.37.1</rabbitmq.version>
+        <kafka.version>4.4.0</kafka.version>
     </properties>
 
     <dependencies>
@@ -46,6 +47,23 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+            <version>${kafka.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.jboss.logging</groupId>
+            <artifactId>jboss-logging</artifactId>
+            <version>3.6.1.Final</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -70,12 +88,32 @@
                     <artifactSet>
                         <includes>
                             <include>com.rabbitmq:amqp-client</include>
+                            <include>org.apache.kafka:kafka-clients</include>
+                            <include>com.github.luben:zstd-jni</include>
+                            <include>org.lz4:lz4-java</include>
+                            <include>org.xerial.snappy:snappy-java</include>
                         </includes>
                     </artifactSet>
                     <relocations>
                         <relocation>
                             <pattern>com.rabbitmq</pattern>
                             <shadedPattern>com.example.keycloak.otp.internal.rabbitmq</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>org.apache.kafka</pattern>
+                            <shadedPattern>com.example.keycloak.otp.internal.kafka</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>com.github.luben.zstd</pattern>
+                            <shadedPattern>com.example.keycloak.otp.internal.zstd</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>net.jpountz</pattern>
+                            <shadedPattern>com.example.keycloak.otp.internal.lz4</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>org.xerial.snappy</pattern>
+                            <shadedPattern>com.example.keycloak.otp.internal.snappy</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
@@ -99,12 +137,23 @@
                                         <exclude>META-INF/services/org.keycloak.authentication.AuthenticatorFactory</exclude>
                                     </excludes>
                                 </filter>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                    </excludes>
+                                </filter>
                             </filters>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                                     <resource>META-INF/services/org.keycloak.authentication.AuthenticatorFactory</resource>
                                     <file>src/main/service-files/otp.AuthenticatorFactory</file>
                                 </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
                         </configuration>
                     </execution>
@@ -126,12 +175,23 @@
                                         <exclude>META-INF/services/org.keycloak.authentication.AuthenticatorFactory</exclude>
                                     </excludes>
                                 </filter>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                    </excludes>
+                                </filter>
                             </filters>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                                     <resource>META-INF/services/org.keycloak.authentication.AuthenticatorFactory</resource>
                                     <file>src/main/service-files/totp.AuthenticatorFactory</file>
                                 </transformer>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
                         </configuration>
                     </execution>

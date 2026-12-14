@@ -12,12 +12,12 @@ import java.util.List;
 
 public final class RabbitMqTotpAuthenticatorFactory implements AuthenticatorFactory {
     public static final String PROVIDER_ID = "rabbitmq-totp-authenticator";
-    private static final Authenticator SINGLETON =
-            new RabbitMqTotpAuthenticator(new RabbitMqOtpPublisher());
+    private final OtpPublisher publisher = OtpPublisherFactory.create();
+    private final Authenticator authenticator = new RabbitMqTotpAuthenticator(publisher);
 
     @Override
     public Authenticator create(KeycloakSession session) {
-        return SINGLETON;
+        return authenticator;
     }
 
     @Override
@@ -27,12 +27,12 @@ public final class RabbitMqTotpAuthenticatorFactory implements AuthenticatorFact
 
     @Override
     public String getDisplayType() {
-        return "RabbitMQ TOTP";
+        return "TOTP (RabbitMQ/Kafka)";
     }
 
     @Override
     public String getHelpText() {
-        return "Sends a time-based one-time code through RabbitMQ and validates it during login.";
+        return "Sends a time-based one-time code through the broker selected by OTP_PROVIDER.";
     }
 
     @Override
@@ -70,5 +70,6 @@ public final class RabbitMqTotpAuthenticatorFactory implements AuthenticatorFact
 
     @Override
     public void close() {
+        publisher.close();
     }
 }
